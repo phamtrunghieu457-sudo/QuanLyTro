@@ -106,11 +106,48 @@ tbody tr:hover {
     background: #f8fafc;
 }
 
+.invoice-row {
+    cursor: pointer;
+}
+
 .empty-row td {
     text-align: center;
     color: #94a3b8;
     padding: 30px;
     font-style: italic;
+}
+
+.invoice-receipt {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.invoice-receipt th,
+.invoice-receipt td {
+    border: 1px solid #334155;
+    padding: 10px 12px;
+    text-align: left;
+}
+
+.invoice-receipt th {
+    background: #f8fafc;
+    font-weight: 700;
+}
+
+.invoice-receipt .receipt-title {
+    text-align: center;
+    font-size: 18px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.invoice-receipt .receipt-right {
+    text-align: right;
+}
+
+.invoice-receipt .receipt-total td {
+    font-weight: 700;
 }
 
 .rooms-layout {

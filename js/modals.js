@@ -3,7 +3,11 @@ const modal = document.getElementById('modal');
 const modalTitle = document.getElementById('modal-title');
 const modalBody = document.getElementById('modal-body');
 
-function closeModal() { modal.classList.remove('active'); }
+function closeModal() {
+    modal.classList.remove('active');
+    const content = modal.querySelector('.modal-content');
+    if (content) content.style.maxWidth = '';
+}
 document.getElementById('modal-close').onclick = closeModal;
 modal.onclick = e => { if (e.target === modal) closeModal(); };
 
@@ -103,6 +107,8 @@ function openTenantModal(tenant = null, index = -1, roomId = '') {
         const data = {
             id: t.id || genId('KT'),
             status: t.status || 'active',
+            departedAt: t.departedAt,
+            departureOrder: t.departureOrder,
             name: document.getElementById('f-t-name').value.trim(),
             phone: document.getElementById('f-t-phone').value.trim(),
             cccd: document.getElementById('f-t-cccd').value.trim(),
@@ -116,7 +122,7 @@ function openTenantModal(tenant = null, index = -1, roomId = '') {
         if (index >= 0) tenants[index] = data;
         else tenants.push(data);
         // Cập nhật trạng thái phòng
-        if (data.roomId) {
+        if (data.roomId && data.status !== 'departed') {
             const room = rooms.find(r => r.id === data.roomId);
             if (room) room.status = 'rented';
         }
@@ -147,23 +153,27 @@ function openInvoiceModal(initialRoomId = '') {
         </div>
         <div class="form-group">
             <label>Tháng (MM/YYYY)</label>
-            <input id="f-i-month" value="${defaultMonth}" placeholder="10/2024">
+            <input id="f-i-month" value="${defaultMonth}" placeholder="12/2026">
         </div>
         <div class="form-group">
-            <label>Chỉ số điện hiện tại (kWh)</label>
-            <input id="f-i-electric-index" type="number" value="0">
+            <label>Số liệu điện từ quản lý phòng</label>
+            <div id="f-i-electric-info" class="usage-empty" style="padding:8px 0">Chọn phòng và tháng để lấy số liệu.</div>
         </div>
         <div class="form-group">
-            <label>Chỉ số nước hiện tại</label>
-            <input id="f-i-water-index" type="number" value="0">
+            <label>Đơn giá điện (đ/kWh)</label>
+            <input id="f-i-electric-price" type="number" min="0" value="0">
+        </div>
+        <div class="form-group">
+            <label>Tiền điện (đ)</label>
+            <input id="f-i-electric" type="number" value="0" readonly>
+        </div>
+        <div class="form-group">
+            <label>Số liệu nước từ quản lý phòng</label>
+            <div id="f-i-water-info" class="usage-empty" style="padding:8px 0">Chọn phòng và tháng để lấy số liệu.</div>
         </div>
         <div class="form-group">
             <label>Tiền phòng (đ)</label>
             <input id="f-i-roomfee" type="number" value="0">
-        </div>
-        <div class="form-group">
-            <label>Tiền điện (đ)</label>
-            <input id="f-i-electric" type="number" value="0">
         </div>
         <div class="form-group">
             <label>Tiền nước (đ)</label>
@@ -182,37 +192,85 @@ function openInvoiceModal(initialRoomId = '') {
         </div>
     `;
 
-    // Auto fill dữ liệu khi chọn phòng
-    document.getElementById('f-i-room').onchange = e => {
-        const r = rooms.find(x => x.id === e.target.value);
-        if (r) {
-            document.getElementById('f-i-roomfee').value = r.price;
-            document.getElementById('f-i-electric-index').value = r.electricity ?? 0;
-            document.getElementById('f-i-water-index').value = r.water ?? 0;
+    const parseReading = value => (value === '' || value == null) ? null : Number(value);
+    const formatReading = value => value == null || Number.isNaN(value) ? 'Chưa có' : value;
+    let currentElectric = { prevIndex: null, currentIndex: null, usage: 0 };
+    let currentWater = { prevIndex: null, currentIndex: null, usage: 0 };
+
+    const updateFromRoomUsage = () => {
+        const roomId = document.getElementById('f-i-room').value;
+        const month = document.getElementById('f-i-month').value.trim();
+        const room = rooms.find(x => x.id === roomId);
+        const electricInfo = document.getElementById('f-i-electric-info');
+        const waterInfo = document.getElementById('f-i-water-info');
+
+        if (!room) {
+            document.getElementById('f-i-roomfee').value = 0;
+            electricInfo.textContent = 'Chọn phòng và tháng để lấy số liệu.';
+            waterInfo.textContent = 'Chọn phòng và tháng để lấy số liệu.';
+            currentElectric = { prevIndex: null, currentIndex: null, usage: 0 };
+            currentWater = { prevIndex: null, currentIndex: null, usage: 0 };
+            document.getElementById('f-i-electric').value = 0;
+            return;
         }
+
+        document.getElementById('f-i-roomfee').value = room.price || 0;
+        const idx = monthIndex(month);
+        const prevMonth = idx == null ? '' : monthLabel(idx - 1);
+        const currentItem = (room.usage || []).find(item => item.month === month);
+        const prevItem = (room.usage || []).find(item => item.month === prevMonth);
+
+        const prevElectric = parseReading(prevItem?.electric);
+        const currElectric = parseReading(currentItem?.electric);
+        const electricUsage = (prevElectric != null && currElectric != null) ? Math.max(0, currElectric - prevElectric) : 0;
+        currentElectric = { prevIndex: prevElectric, currentIndex: currElectric, usage: electricUsage, prevMonth, month };
+        electricInfo.textContent = idx == null
+            ? 'Tháng không hợp lệ. Nhập theo định dạng MM/YYYY.'
+            : `Tháng ${prevMonth}: ${formatReading(prevElectric)} kWh · Tháng ${month}: ${formatReading(currElectric)} kWh · Sử dụng: ${electricUsage} kWh`;
+
+        const prevWater = parseReading(prevItem?.water);
+        const currWater = parseReading(currentItem?.water);
+        const waterUsage = (prevWater != null && currWater != null) ? Math.max(0, currWater - prevWater) : 0;
+        currentWater = { prevIndex: prevWater, currentIndex: currWater, usage: waterUsage, prevMonth, month };
+        waterInfo.textContent = idx == null
+            ? 'Tháng không hợp lệ. Nhập theo định dạng MM/YYYY.'
+            : `Tháng ${prevMonth}: ${formatReading(prevWater)} · Tháng ${month}: ${formatReading(currWater)} · Sử dụng: ${waterUsage}`;
+
+        const electricPrice = +document.getElementById('f-i-electric-price').value || 0;
+        document.getElementById('f-i-electric').value = Math.round(electricUsage * electricPrice);
     };
+
+    document.getElementById('f-i-room').onchange = updateFromRoomUsage;
+    document.getElementById('f-i-month').addEventListener('input', updateFromRoomUsage);
+    document.getElementById('f-i-electric-price').addEventListener('input', updateFromRoomUsage);
 
     if (initialRoomId) {
         const roomSelect = document.getElementById('f-i-room');
         roomSelect.value = initialRoomId;
-        roomSelect.dispatchEvent(new Event('change'));
     }
+    updateFromRoomUsage();
 
     modal.classList.add('active');
 
     document.getElementById('btn-save-invoice').onclick = () => {
         const roomFee = +document.getElementById('f-i-roomfee').value || 0;
-        const electric = +document.getElementById('f-i-electric').value || 0;
+        const electricPrice = +document.getElementById('f-i-electric-price').value || 0;
+        const electric = Math.round((currentElectric.usage || 0) * electricPrice);
         const water = +document.getElementById('f-i-water').value || 0;
-        const electricIndex = +document.getElementById('f-i-electric-index').value || 0;
-        const waterIndex = +document.getElementById('f-i-water-index').value || 0;
         const data = {
             id: document.getElementById('f-i-id').value.trim(),
             roomId: document.getElementById('f-i-room').value,
             month: document.getElementById('f-i-month').value.trim(),
-            roomFee, electric, water,
-            electricIndex,
-            waterIndex,
+            roomFee,
+            electric,
+            water,
+            electricPrice,
+            electricUsage: currentElectric.usage || 0,
+            electricPrevIndex: currentElectric.prevIndex,
+            electricIndex: currentElectric.currentIndex,
+            waterUsage: currentWater.usage || 0,
+            waterPrevIndex: currentWater.prevIndex,
+            waterIndex: currentWater.currentIndex,
             total: roomFee + electric + water,
             status: document.getElementById('f-i-status').value
         };
@@ -220,15 +278,66 @@ function openInvoiceModal(initialRoomId = '') {
             alert('Vui lòng chọn phòng và nhập tháng!');
             return;
         }
-        const room = rooms.find(r => r.id === data.roomId);
-        if (room) {
-            room.electricity = electricIndex;
-            room.water = waterIndex;
-        }
         invoices.push(data);
         save(); renderAll(); closeModal();
     };
 }
+
+window.viewInvoice = index => {
+    const inv = invoices[index];
+    if (!inv) return;
+    const room = rooms.find(r => r.id === inv.roomId);
+    const roomLabel = room ? (room.name || room.id) : (inv.roomId || 'N/A');
+    const reading = value => (value === '' || value == null || Number.isNaN(Number(value))) ? '-' : Number(value).toLocaleString('vi-VN');
+    const usage = value => (value === '' || value == null || Number.isNaN(Number(value))) ? '-' : Number(value).toLocaleString('vi-VN');
+
+    modalTitle.textContent = `Phiếu thu ${inv.id || ''}`.trim();
+    modalBody.innerHTML = `
+        <table class="invoice-receipt">
+            <tr>
+                <th class="receipt-title" colspan="4">PHIẾU THU TIỀN PHÒNG ${String(roomLabel).toUpperCase()}${inv.month ? ` - THÁNG ${inv.month}` : ''}</th>
+            </tr>
+            <tr>
+                <th colspan="2">TIỀN PHÒNG</th>
+                <td class="receipt-right" colspan="2">${fmtMoney(inv.roomFee)}</td>
+            </tr>
+            <tr>
+                <th>SỐ ĐIỆN CŨ</th>
+                <th>SỐ ĐIỆN MỚI</th>
+                <th>SỐ ĐIỆN</th>
+                <th>TIỀN ĐIỆN</th>
+            </tr>
+            <tr>
+                <td class="receipt-right">${reading(inv.electricPrevIndex)}</td>
+                <td class="receipt-right">${reading(inv.electricIndex)}</td>
+                <td class="receipt-right">${usage(inv.electricUsage)}</td>
+                <td class="receipt-right">${fmtMoney(inv.electric)}</td>
+            </tr>
+            <tr>
+                <th colspan="2">TIỀN NƯỚC</th>
+                <td class="receipt-right" colspan="2">${fmtMoney(inv.water)}</td>
+            </tr>
+            <tr>
+                <th colspan="2">TIỀN RÁC</th>
+                <td class="receipt-right" colspan="2">${fmtMoney(inv.garbageFee || 0)}</td>
+            </tr>
+            <tr>
+                <th colspan="2">NỢ</th>
+                <td class="receipt-right" colspan="2">${inv.debt != null && inv.debt !== '' ? fmtMoney(inv.debt) : ''}</td>
+            </tr>
+            <tr class="receipt-total">
+                <th colspan="2">TỔNG CỘNG</th>
+                <td class="receipt-right" colspan="2">${fmtMoney(inv.total)}</td>
+            </tr>
+        </table>
+        <div class="form-actions">
+            <button class="btn btn-cancel" onclick="closeModal()">Đóng</button>
+        </div>
+    `;
+    const content = modal.querySelector('.modal-content');
+    if (content) content.style.maxWidth = '700px';
+    modal.classList.add('active');
+};
 
 
 

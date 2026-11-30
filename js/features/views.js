@@ -209,7 +209,7 @@ function renderTenants() {
         </tr>
     `).join('') : '<tr class="empty-row"><td colspan="6">Chưa có khách đang thuê ở phòng này.</td></tr>';
 
-    departedBody.innerHTML = departedTenants.length ? departedTenants.map(({ tenant }) => `
+    departedBody.innerHTML = departedTenants.length ? departedTenants.map(({ tenant, index }) => `
         <tr>
             <td><b>${tenant.name}</b></td>
             <td>${tenant.phone}</td>
@@ -217,8 +217,12 @@ function renderTenants() {
             <td>${roomName}</td>
             <td>${fmtDate(tenant.startDate)}</td>
             <td>${fmtDate(tenant.departedAt)}</td>
+            <td>
+                <button class="btn btn-sm btn-edit" onclick="editTenant(${index})">Sửa</button>
+                <button class="btn btn-sm btn-delete" onclick="deleteDepartedTenant(${index})">Xóa</button>
+            </td>
         </tr>
-    `).join('') : '<tr class="empty-row"><td colspan="6">Chưa có khách đã đi ở phòng này.</td></tr>';
+    `).join('') : '<tr class="empty-row"><td colspan="7">Chưa có khách đã đi ở phòng này.</td></tr>';
 }
 
 window.selectTenantRoom = i => {
@@ -230,8 +234,17 @@ window.selectTenantRoom = i => {
 
 window.editTenant = i => {
     const tenant = tenants[i];
-    if (tenant && tenant.status !== 'departed') openTenantModal(tenant, i);
+    if (tenant) openTenantModal(tenant, i);
 };
+window.deleteDepartedTenant = i => {
+    const tenant = tenants[i];
+    if (!tenant || tenant.status !== 'departed') return;
+    if (confirm(`Xóa hẳn hồ sơ khách đã đi của ${tenant.name}?`)) {
+        tenants.splice(i, 1);
+        save(); renderAll();
+    }
+};
+
 window.deleteTenant = i => {
     const tenant = tenants[i];
     if (!tenant || tenant.status === 'departed') return;
@@ -299,10 +312,10 @@ function renderInvoices() {
         return;
     }
 
-    tbody.innerHTML = visibleInvoices.map(({ invoice: inv, index: i }) => {
+    tbody.innerHTML = [...visibleInvoices].reverse().map(({ invoice: inv, index: i }) => {
         const room = rooms.find(r => r.id === inv.roomId);
         return `
-        <tr>
+        <tr class="invoice-row" onclick="viewInvoice(${i})" title="Xem phiếu thu">
             <td>${inv.id}</td>
             <td>${room ? room.name : 'N/A'}</td>
             <td>${inv.month}</td>
@@ -316,8 +329,8 @@ function renderInvoices() {
                 </span>
             </td>
             <td>
-                ${inv.status !== 'paid' ? `<button class="btn btn-sm btn-success" onclick="payInvoice(${i})">Thu tiền</button>` : ''}
-                <button class="btn btn-sm btn-delete" onclick="deleteInvoice(${i})">Xóa</button>
+                ${inv.status !== 'paid' ? `<button class="btn btn-sm btn-success" onclick="event.stopPropagation(); payInvoice(${i})">Thu tiền</button>` : ''}
+                <button class="btn btn-sm btn-delete" onclick="event.stopPropagation(); deleteInvoice(${i})">Xóa</button>
             </td>
         </tr>
         `;
