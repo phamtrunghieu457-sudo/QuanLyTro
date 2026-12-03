@@ -29,7 +29,7 @@ function save() {
 }
 
 async function syncTable(table, items) {
-    const rows = items.map(item => ({ id: String(item.id), data: item }));
+    const rows = items.map(item => ({ id: String(item.id), user_id: currentUser.id, data: item }));
     if (rows.length) {
         const { error } = await supabaseClient.from(table).upsert(rows, { onConflict: 'id' });
         if (error) throw error;
