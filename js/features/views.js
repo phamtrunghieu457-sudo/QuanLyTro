@@ -41,7 +41,10 @@ function renderUsageBoard() {
                     <tbody>${rows}</tbody>
                 </table>
             </div>
-            <button class="btn btn-sm btn-primary usage-add-month" type="button" onclick="addUsageMonth('${room.id}')">+ Thêm tháng</button>
+            <div class="usage-month-actions">
+                <button class="btn btn-sm usage-add-month" type="button" onclick="addPreviousUsageMonth('${room.id}')">← Tháng trước</button>
+                <button class="btn btn-sm btn-primary usage-add-month" type="button" onclick="addUsageMonth('${room.id}')">+ Thêm tháng</button>
+            </div>
         </div>
     `;
 
@@ -67,6 +70,22 @@ window.addUsageMonth = roomId => {
         : monthIndexFromDate(room.createdAt);
     const nextMonth = monthLabel(lastIndex + 1);
     room.usage.push({ month: nextMonth, electric: '', water: '', addedByUser: true });
+    save();
+    renderUsageBoard();
+};
+
+window.addPreviousUsageMonth = roomId => {
+    const room = rooms.find(item => item.id === roomId);
+    if (!room) return;
+    normalizeRoom(room);
+    const firstIndex = room.usage.length
+        ? monthIndex(room.usage[0].month)
+        : monthIndexFromDate(room.createdAt);
+    const previousMonth = monthLabel(firstIndex - 1);
+    const year = Math.floor((firstIndex - 1) / 12);
+    const month = (firstIndex - 1) % 12 + 1;
+    room.createdAt = `${year}-${String(month).padStart(2, '0')}-01`;
+    room.usage.unshift({ month: previousMonth, electric: '', water: '', addedByUser: true });
     save();
     renderUsageBoard();
 };
@@ -112,7 +131,10 @@ function renderRooms() {
         tbody.innerHTML = '<tr class="empty-row"><td colspan="5">Chưa có phòng nào. Nhấn "Thêm phòng" để bắt đầu.</td></tr>';
         return;
     }
-    tbody.innerHTML = rooms.map((r, i) => `
+    const sortedRooms = rooms
+        .map((room, index) => ({ room, index }))
+        .sort((a, b) => String(a.room.id).localeCompare(String(b.room.id), 'vi', { numeric: true, sensitivity: 'base' }));
+    tbody.innerHTML = sortedRooms.map(({ room: r, index: i }) => `
         <tr class="${r.id === selectedRoomId ? 'room-selected' : ''}">
             <td>${r.id}</td>
             <td><b>${r.name}</b></td>

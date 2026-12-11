@@ -161,6 +161,18 @@ tbody tr:hover {
     min-width: 0;
 }
 
+.rooms-layout > .card:last-child {
+    position: sticky;
+    top: 80px;
+    align-self: start;
+}
+
+@media (max-width: 1100px) {
+    .rooms-layout > .card:last-child {
+        position: static;
+    }
+}
+
 .usage-grid {
     display: block;
 }
@@ -290,5 +302,12 @@ tbody tr:hover {
     background: #dbeafe;
 }
 
-.usage-add-month { margin: 8px; }
+.usage-month-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px;
+}
+
+.usage-add-month { margin: 0; }
 
