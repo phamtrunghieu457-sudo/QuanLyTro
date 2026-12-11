@@ -131,9 +131,7 @@ function renderRooms() {
         tbody.innerHTML = '<tr class="empty-row"><td colspan="5">Chưa có phòng nào. Nhấn "Thêm phòng" để bắt đầu.</td></tr>';
         return;
     }
-    const sortedRooms = rooms
-        .map((room, index) => ({ room, index }))
-        .sort((a, b) => String(a.room.id).localeCompare(String(b.room.id), 'vi', { numeric: true, sensitivity: 'base' }));
+    const sortedRooms = getSortedRoomEntries();
     tbody.innerHTML = sortedRooms.map(({ room: r, index: i }) => `
         <tr class="${r.id === selectedRoomId ? 'room-selected' : ''}">
             <td>${r.id}</td>
@@ -180,7 +178,7 @@ function renderTenants() {
         roomList.innerHTML = '<p class="room-picker-empty">Chưa có phòng. Hãy thêm phòng trước khi nhập khách thuê.</p>';
     } else {
         if (!rooms.some(room => room.id === selectedTenantRoomId)) selectedTenantRoomId = null;
-        roomList.innerHTML = rooms.map((room, i) => {
+        roomList.innerHTML = getSortedRoomEntries().map(({ room, index: i }) => {
             const activeCount = tenants.filter(tenant => tenant.roomId === room.id && tenant.status !== 'departed').length;
             const tenantLabel = activeCount === 0 ? 'Chưa có khách đang thuê' : `${activeCount} khách đang thuê`;
             return `
@@ -296,7 +294,7 @@ function renderInvoices() {
         const hasUnassigned = invoices.some(invoice => !rooms.some(room => room.id === invoice.roomId));
         if (selectedInvoiceRoomId !== '__unassigned__' && !rooms.some(room => room.id === selectedInvoiceRoomId)) selectedInvoiceRoomId = null;
         if (selectedInvoiceRoomId === '__unassigned__' && !hasUnassigned) selectedInvoiceRoomId = null;
-        roomList.innerHTML = rooms.map((room, i) => {
+        roomList.innerHTML = getSortedRoomEntries().map(({ room, index: i }) => {
             const count = invoices.filter(invoice => invoice.roomId === room.id).length;
             return `
                 <button class="room-picker-item ${room.id === selectedInvoiceRoomId ? 'room-selected' : ''}" type="button" onclick="selectInvoiceRoom(${i})">

@@ -91,6 +91,12 @@ function setSyncStatus(message) {
 const fmtMoney = n => Number(n || 0).toLocaleString('vi-VN') + ' đ';
 const fmtDate = d => d ? new Date(d).toLocaleDateString('vi-VN') : '';
 const genId = prefix => prefix + Date.now().toString().slice(-6) + Math.random().toString(36).slice(2, 5);
+const getSortedRoomEntries = () => rooms
+    .map((room, index) => ({ room, index }))
+    .sort((a, b) => String(a.room.id).localeCompare(String(b.room.id), 'vi', {
+        numeric: true,
+        sensitivity: 'base'
+    }));
 
 function currentLocalDate() {
     const now = new Date();

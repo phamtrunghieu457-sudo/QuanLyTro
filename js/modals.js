@@ -135,7 +135,7 @@ function openInvoiceModal(initialRoomId = '') {
     modalTitle.textContent = 'Tạo hóa đơn';
     const now = new Date();
     const defaultMonth = `${now.getMonth() + 1}/${now.getFullYear()}`;
-    const roomOptions = rooms.map(r =>
+    const roomOptions = getSortedRoomEntries().map(({ room: r }) =>
         `<option value="${r.id}" ${r.id === initialRoomId ? 'selected' : ''}>${r.name} - ${fmtMoney(r.price)}</option>`
     ).join('');
 
